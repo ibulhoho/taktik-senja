@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Taktik Senja — Desa Terakhir</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #2b1a3e 0%, #57284a 34%, #a34a3c 58%, #1c1428 100%);
+    color: #f5ead9; overflow: hidden; user-select: none;
+  }
+  #app { height: 100%; display: flex; flex-direction: column; max-width: 1060px; margin: 0 auto; }
+  header {
+    display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+    background: rgba(20, 12, 32, .72); border-bottom: 2px solid #c98a3d;
+  }
+  header .sun { font-size: 26px; }
+  header h1 { font-size: 19px; letter-spacing: .5px; color: #ffd98a; white-space: nowrap; }
+  header .sub { font-size: 11px; color: #d9b8a3; }
+  .pill {
+    margin-left: auto; background: #3a2350; border: 1px solid #c98a3d; color: #ffe9bb;
+    border-radius: 999px; padding: 4px 11px; font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  }
+  .pill + .pill { margin-left: 0; }
+  #phaseBar {
+    text-align: center; font-weight: 800; font-size: 14px; padding: 5px 8px;
+    background: rgba(58, 35, 80, .85); color: #ffe9bb; letter-spacing: .4px;
+  }
+  #phaseBar.enemy { background: rgba(110, 30, 40, .88); color: #ffd7d7; }
+  #main { flex: 1; display: flex; gap: 10px; padding: 10px; min-height: 0; }
+  #boardWrap { flex: 1; display: flex; align-items: center; justify-content: center; min-width: 0; }
+  #board {
+    display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(8, 1fr);
+    width: min(100%, calc((100vh - 150px) * 0.875)); max-height: 100%; aspect-ratio: 7 / 8;
+    border: 3px solid #c98a3d; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 10px 34px rgba(0,0,0,.55);
+  }
+  .tile {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(20px, 4.6vh, 38px); cursor: pointer; border: 1px solid rgba(0,0,0,.22);
+  }
+  .tile.a { background: #4c5b3a; } .tile.b { background: #42502f; }
+  .tile.bush { background: #2f5d3a; }
+  .tile.bush::after { content: "🌿"; position: absolute; right: 1px; bottom: 0; font-size: 13px; opacity: .95; }
+  .tile.rock { background: #5a5266; }
+  .tile.move { box-shadow: inset 0 0 0 999px rgba(64, 140, 255, .52); }
+  .tile.move::before { content: ""; width: 26%; height: 26%; border-radius: 50%; background: rgba(210,235,255,.9); position: absolute; }
+  .tile.atk { box-shadow: inset 0 0 0 999px rgba(255, 64, 64, .55); }
+  .tile.atk::before { content: "✕"; color: #fff; font-weight: 900; font-size: 20px; position: absolute; text-shadow: 0 1px 3px #000; }
+  .tile.sel { outline: 3px solid #ffd94d; outline-offset: -3px; z-index: 2; }
+  .tile.cursor { outline: 3px dashed #ffffff; outline-offset: -6px; z-index: 2; }
+  .unit { position: relative; z-index: 3; filter: drop-shadow(0 3px 3px rgba(0,0,0,.6)); transition: transform .18s; }
+  .unit.done { filter: grayscale(.85) brightness(.72); }
+  .unit.hit { animation: shake .32s; }
+  @keyframes shake { 25% { transform: translateX(-4px); } 55% { transform: translateX(4px); } 80% { transform: translateX(-2px); } }
+  .hpbar {
+    position: absolute; left: 8%; right: 8%; bottom: 3px; height: 6px; z-index: 4;
+    background: rgba(0,0,0,.65); border-radius: 3px; overflow: hidden; border: 1px solid rgba(255,255,255,.35);
+  }
+  .hpbar i { display: block; height: 100%; background: #57d95e; }
+  .hpbar.foe i { background: #ff5a4e; }
+  .dmgFloat {
+    position: absolute; z-index: 6; font-weight: 900; font-size: 19px; color: #ffe14d;
+    text-shadow: 0 2px 3px #000; animation: floatUp .85s forwards; pointer-events: none;
+  }
+  @keyframes floatUp { to { transform: translateY(-30px); opacity: 0; } }
+  #side { width: 252px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .card { background: rgba(26, 16, 42, .88); border: 1px solid #8a5a2b; border-radius: 10px; padding: 9px 11px; }
+  .card h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #e8b36a; margin-bottom: 5px; }
+  #info { font-size: 13.5px; line-height: 1.45; min-height: 86px; }
+  #info b { color: #ffd98a; }
+  #order { font-size: 13px; line-height: 1.7; }
+  #order .dead { opacity: .38; text-decoration: line-through; }
+  #log { flex: 1; overflow-y: auto; font-size: 12.5px; line-height: 1.55; color: #e6d5bd; min-height: 60px; }
+  #actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button {
+    font: inherit; font-weight: 800; font-size: 14px; border: 0; border-radius: 9px;
+    padding: 11px 8px; cursor: pointer; color: #2a1802; background: linear-gradient(180deg, #ffd98a, #e8a94d);
+    box-shadow: 0 3px 0 #9a6524;
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #9a6524; }
+  button:disabled { opacity: .42; cursor: default; transform: none; }
+  button.alt { background: linear-gradient(180deg, #b9d6ff, #7fa8e8); box-shadow: 0 3px 0 #46679c; color: #10233f; }
+  button.danger { background: linear-gradient(180deg, #ffb09a, #e86a4d); box-shadow: 0 3px 0 #9c3d24; color: #3f1408; }
+  #overlay {
+    position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center;
+    background: rgba(14, 8, 24, .78); padding: 16px;
+  }
+  #overlay.show { display: flex; }
+  .panel {
+    max-width: 480px; width: 100%; text-align: center; border-radius: 16px; padding: 24px 22px;
+    background: linear-gradient(180deg, #3a2350, #241536); border: 2px solid #c98a3d;
+    box-shadow: 0 18px 50px rgba(0,0,0,.6);
+  }
+  .panel .big { font-size: 52px; }
+  .panel h2 { color: #ffd98a; font-size: 26px; margin: 6px 0; }
+  .panel p { font-size: 14.5px; line-height: 1.6; color: #f0dfc4; margin-bottom: 12px; }
+  .panel .stats { font-size: 15px; line-height: 1.8; margin-bottom: 14px; }
+  .panel button { width: 100%; margin-top: 8px; font-size: 16px; padding: 13px; }
+  .howto { text-align: left; font-size: 13.5px; line-height: 1.75; }
+  @media (max-width: 720px) {
+    #main { flex-direction: column; padding: 7px; gap: 7px; }
+    #board { width: min(100%, calc((100vh - 330px) * 0.875)); }
+    #side { width: 100%; flex-direction: row; flex-wrap: wrap; }
+    #side .card { flex: 1 1 150px; }
+    #logCard { display: none; }
+    #info { min-height: 64px; }
+    header h1 { font-size: 16px; } header .sub { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="sun">🌇</span>
+    <div><h1>TAKTIK SENJA</h1><div class="sub">Desa Terakhir — taktik bergiliran lawan penghuni malam</div></div>
+    <span class="pill" id="stagePill">Stage 1/5</span>
+    <span class="pill" id="scorePill">⭐ 0</span>
+  </header>
+  <div id="phaseBar">Giliranmu — pilih hero</div>
+  <div id="main">
+    <div id="boardWrap"><div id="board"></div></div>
+    <div id="side">
+      <div class="card"><h3>Unit Terpilih</h3><div id="info">Klik hero untuk melihat jarak gerak (biru) dan serangan (merah).</div></div>
+      <div class="card"><h3>Urutan Giliran</h3><div id="order"></div></div>
+      <div class="card" id="logCard"><h3>Catatan Pertempuran</h3><div id="log"></div></div>
+      <div id="actions">
+        <button id="potionBtn" class="alt">🧪 Ramuan ×3</button>
+        <button id="waitBtn" class="alt">⏳ Tunggu</button>
+        <button id="endBtn" class="danger" style="grid-column:1/-1">⚔️ Akhiri Giliran (E)</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="overlay"><div class="panel" id="panel"></div></div>
+<script>
+"use strict";
+/* ===== Taktik Senja — Desa Terakhir =====
+   Turn-based tactics: 3 heroes hold a village lane against
+   pocong, kuntilanak, tuyul and the genderuwo boss. */
+const COLS = 7, ROWS = 8;
+const HERO_DEFS = [
+  { kind: "ksatria",  name: "Ksatria",  icon: "🛡️", hp: 34, atk: 11, move: 3, range: 1,
+    desc: "Tembok desa. Serangan pedang jarak dekat, HP paling tebal." },
+  { kind: "pemanah",  name: "Pemanah",  icon: "🏹", hp: 22, atk: 9,  move: 3, range: 3,
+    desc: "Panah sejauh 3 petak. Rapuh, jaga di belakang ksatria." },
+  { kind: "penyihir", name: "Penyihir", icon: "🔮", hp: 20, atk: 8,  move: 2, range: 2, splash: true,
+    desc: "Ledakan sihir jarak 2, musuh di sekitar target kena percikan 4." },
+];
+const FOE_DEFS = {
+  pocong:     { name: "Pocong",     icon: "👻", hp: 20, atk: 7,  move: 2, range: 1, score: 100 },
+  kuntilanak: { name: "Kuntilanak", icon: "🧟‍♀️", hp: 16, atk: 9,  move: 3, range: 1, score: 150 },
+  tuyul:      { name: "Tuyul",      icon: "👺", hp: 12, atk: 6,  move: 4, range: 1, score: 120 },
+  genderuwo:  { name: "Genderuwo",  icon: "👹", hp: 62, atk: 13, move: 2, range: 1, score: 1000, boss: true },
+};
+/* Enemy line-up per stage: [kind, col, row] — heroes start at the bottom. */
+const STAGES = [
+  { name: "Senja Pertama", foes: [["pocong",1,1],["pocong",5,1],["tuyul",3,0]] },
+  { name: "Tawa di Pohon", foes: [["pocong",0,1],["kuntilanak",3,0],["pocong",6,1],["tuyul",3,2]] },
+  { name: "Kuburan Tua",   foes: [["kuntilanak",1,0],["pocong",3,1],["kuntilanak",5,0],["tuyul",2,2],["tuyul",4,2]] },
+  { name: "Malam Tanpa Bulan", foes: [["pocong",0,1],["kuntilanak",2,0],["tuyul",3,1],["kuntilanak",4,0],["pocong",6,1],["tuyul",5,2]] },
+  { name: "Genderuwo Datang", foes: [["kuntilanak",1,1],["genderuwo",3,0],["kuntilanak",5,1],["pocong",2,2],["pocong",4,2]] },
+];
+/* Terrain per stage: B = bush (defense), R = rock (blocks). */
+const TERRAIN = [
+  [".......","..B.B..",".......",".B...B.","...R...",".......","..B.B..","......."],
+  [".......",".B...B.","...R...","..B.B..",".......",".R...R.","..B.B..","......."],
+  ["..B.B..",".......",".R.B.R.",".......","..B.B..",".......",".B...B.","......."],
+  [".B...B.",".......","..R.R..",".B...B.",".......","..B.B..",".R...R.","......."],
+  [".......",".B...B.",".......","..R.R..",".B...B.",".......","..B.B..","......."],
+];
+const $ = id => document.getElementById(id);
+const key = (x, y) => x + "," + y;
+const inBoard = (x, y) => x >= 0 && x < COLS && y >= 0 && y < ROWS;
+const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+let G = null;          // whole game state
+let audioCtx = null;
+function beep(freq, dur, type, vol) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol || 0.06, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* sound is optional */ }
+}
+const sfx = {
+  select: () => beep(660, .07, "triangle"),
+  move:   () => beep(440, .09, "triangle"),
+  hit:    () => { beep(180, .14, "sawtooth", .08); beep(90, .18, "square", .05); },
+  hurt:   () => beep(140, .16, "sawtooth", .07),
+  die:    () => { beep(520, .12, "triangle"); setTimeout(() => beep(260, .22, "triangle"), 110); },
+  potion: () => { beep(740, .1, "sine"); setTimeout(() => beep(990, .14, "sine"), 90); },
+  win:    () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .22, "triangle", .07), i * 130)),
+  lose:   () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => beep(f, .26, "triangle", .07), i * 150)),
+};
+
+function makeUnit(def, side, x, y, scale) {
+  const hp = Math.round(def.hp * (scale || 1));
+  return { kind: def.kind || "", name: def.name, icon: def.icon, side, x, y,
+           hp, maxHp: hp, atk: def.atk, move: def.move, range: def.range,
+           splash: !!def.splash, boss: !!def.boss, score: def.score || 0,
+           desc: def.desc || "", acted: false, moved: false, alive: true };
+}
+function newGame() {
+  G = { stage: 0, score: 0, potions: 3, turn: 1, phase: "player",
+        heroes: HERO_DEFS.map((d, i) => makeUnit(d, "hero", 1 + i * 2, 7)),
+        foes: [], selected: null, moveTiles: new Map(), atkTiles: new Set(),
+        cursor: { x: 3, y: 7 }, busy: false, over: false, logLines: [] };
+  loadStage(0, true);
+}
+function loadStage(idx, fresh) {
+  G.stage = idx; G.turn = 1; G.phase = "player"; G.selected = null; G.over = false;
+  const scale = 1 + idx * 0.12;
+  G.foes = STAGES[idx].foes.map(([kind, x, y]) =>
+    makeUnit(Object.assign({ kind }, FOE_DEFS[kind]), "foe", x, y, FOE_DEFS[kind].boss ? 1 : scale));
+  const spots = [[1, 7], [3, 7], [5, 7]];
+  G.heroes.forEach((h, i) => {
+    h.x = spots[i][0]; h.y = spots[i][1]; h.acted = false; h.moved = false;
+    if (h.alive && !fresh) h.hp = Math.min(h.maxHp, h.hp + 8);   // rest between stages
+    if (!h.alive && !fresh) { h.alive = true; h.hp = Math.ceil(h.maxHp / 2); }
+  });
+  log("🌇 Stage " + (idx + 1) + ": " + STAGES[idx].name + " — " + G.foes.length + " penghuni malam mendekat!");
+  render();
+}
+function terrainAt(x, y) { return TERRAIN[G.stage][y][x]; }
+function unitAt(x, y) {
+  return G.heroes.concat(G.foes).find(u => u.alive && u.x === x && u.y === y) || null;
+}
+function log(msg) {
+  G.logLines.unshift(msg);
+  if (G.logLines.length > 40) G.logLines.pop();
+  $("log").innerHTML = G.logLines.map(l => "<div>" + l + "</div>").join("");
+}
+
+/* Reachable tiles by BFS; rocks and units block, bush is walkable cover. */
+function reachable(unit) {
+  const seen = new Map([[key(unit.x, unit.y), 0]]);
+  const queue = [[unit.x, unit.y, 0]];
+  while (queue.length) {
+    const [x, y, d] = queue.shift();
+    if (d === unit.move) continue;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy, k = key(nx, ny);
+      if (!inBoard(nx, ny) || seen.has(k)) continue;
+      if (terrainAt(nx, ny) === "R") continue;
+      const occ = unitAt(nx, ny);
+      if (occ && occ !== unit) continue;
+      seen.set(k, d + 1); queue.push([nx, ny, d + 1]);
+    }
+  }
+  seen.delete(key(unit.x, unit.y));
+  return seen;
+}
+function attackableFrom(unit, x, y) {
+  return G.foes.filter(f => f.alive && Math.abs(f.x - x) + Math.abs(f.y - y) <= unit.range);
+}
+function defenseBonus(unit) { return terrainAt(unit.x, unit.y) === "B" ? 2 : 0; }
+
+function render() {
+  $("stagePill").textContent = "Stage " + (G.stage + 1) + "/5 · " + STAGES[G.stage].name;
+  $("scorePill").textContent = "⭐ " + G.score;
+  const bar = $("phaseBar");
+  if (G.phase === "player") {
+    bar.className = ""; bar.id = "phaseBar";
+    bar.textContent = "☀️ Giliran " + G.turn + " — giliranmu, komandan desa";
+  } else {
+    bar.className = "enemy";
+    bar.textContent = "🌙 Giliran " + G.turn + " — penghuni malam bergerak…";
+  }
+  const board = $("board"); board.innerHTML = "";
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const t = document.createElement("div");
+    const terr = terrainAt(x, y);
+    t.className = "tile " + ((x + y) % 2 ? "b" : "a") +
+      (terr === "B" ? " bush" : terr === "R" ? " rock" : "");
+    if (G.moveTiles.has(key(x, y))) t.classList.add("move");
+    if (G.atkTiles.has(key(x, y))) t.classList.add("atk");
+    if (G.selected && G.selected.x === x && G.selected.y === y) t.classList.add("sel");
+    if (G.cursor.x === x && G.cursor.y === y) t.classList.add("cursor");
+    if (terr === "R") t.innerHTML = "<span class='unit'>🪨</span>";
+    const u = unitAt(x, y);
+    if (u) {
+      const s = document.createElement("span");
+      s.className = "unit" + (u.side === "hero" && u.acted ? " done" : "");
+      s.textContent = u.icon;
+      if (u.boss) s.style.fontSize = "1.35em";
+      t.appendChild(s);
+      const hp = document.createElement("div");
+      hp.className = "hpbar" + (u.side === "foe" ? " foe" : "");
+      hp.innerHTML = "<i style='width:" + Math.max(0, u.hp / u.maxHp * 100) + "%'></i>";
+      t.appendChild(hp);
+    }
+    t.onclick = () => onTile(x, y);
+    board.appendChild(t);
+  }
+  renderInfo(); renderOrder();
+  $("potionBtn").textContent = "🧪 Ramuan ×" + G.potions;
+  $("potionBtn").disabled = !(G.phase === "player" && G.selected && G.potions > 0 && !G.busy);
+  $("waitBtn").disabled = !(G.phase === "player" && G.selected && !G.busy);
+  $("endBtn").disabled = !(G.phase === "player" && !G.busy && !G.over);
+}
+function renderInfo() {
+  const u = G.selected;
+  if (!u) {
+    $("info").innerHTML = "Klik hero: petak <b>biru</b> = bisa jalan, <b>merah</b> = bisa serang." +
+      "<br>🌿 Semak memberi pertahanan +2. 🪨 Batu menghalangi jalan.";
+    return;
+  }
+  const bush = defenseBonus(u) ? " · 🌿 di semak (+2 pertahanan)" : "";
+  $("info").innerHTML = u.icon + " <b>" + u.name + "</b> — HP " + u.hp + "/" + u.maxHp +
+    "<br>⚔️ Serang " + u.atk + " · 👟 Gerak " + u.move + " · 🎯 Jangkauan " + u.range + bush +
+    (u.desc ? "<br>" + u.desc : "") +
+    (u.side === "hero" && u.acted ? "<br><b>Sudah bertindak giliran ini.</b>" : "");
+}
+function renderOrder() {
+  const row = u => "<div class='" + (u.alive ? "" : "dead") + "'>" + u.icon + " " + u.name +
+    " <small>HP " + Math.max(0, u.hp) + "/" + u.maxHp + (u.side === "hero" && u.acted && u.alive ? " ✓" : "") + "</small></div>";
+  $("order").innerHTML = G.heroes.map(row).join("") + "<hr style='border-color:#8a5a2b;margin:4px 0'>" + G.foes.map(row).join("");
+}
+function select(unit) {
+  G.selected = unit;
+  G.moveTiles = new Map(); G.atkTiles = new Set();
+  if (unit && unit.side === "hero" && !unit.acted && G.phase === "player") {
+    if (!unit.moved) G.moveTiles = reachable(unit);
+    for (const f of attackableFrom(unit, unit.x, unit.y)) G.atkTiles.add(key(f.x, f.y));
+  }
+  if (unit) sfx.select();
+  render();
+}
+function floatText(x, y, text, color) {
+  const idx = y * COLS + x, tile = $("board").children[idx];
+  if (!tile) return;
+  const s = document.createElement("span");
+  s.className = "dmgFloat"; s.textContent = text;
+  if (color) s.style.color = color;
+  s.style.left = "32%"; s.style.top = "6%";
+  tile.appendChild(s); setTimeout(() => s.remove(), 900);
+}
+function dealDamage(attacker, target, raw) {
+  const dmg = Math.max(1, raw - defenseBonus(target));
+  target.hp -= dmg;
+  floatText(target.x, target.y, "-" + dmg, target.side === "hero" ? "#ff8a7a" : "#ffe14d");
+  const tile = $("board").children[target.y * COLS + target.x];
+  if (tile) { tile.classList.add("hit"); }
+  log(attacker.icon + " " + attacker.name + " menyerang " + target.icon + " " + target.name +
+      " — " + dmg + " kerusakan" + (defenseBonus(target) ? " (semak menahan 2)" : "") + ".");
+  if (target.hp <= 0 && target.alive) {
+    target.alive = false; sfx.die();
+    log("💀 " + target.name + " tumbang!" + (target.side === "foe" ? " +" + target.score + " ⭐" : ""));
+    if (target.side === "foe") G.score += target.score;
+    if (G.selected === target) G.selected = null;
+  } else {
+    (target.side === "hero" ? sfx.hurt : sfx.hit)();
+  }
+  return dmg;
+}
+function heroAttack(hero, foe) {
+  dealDamage(hero, foe, hero.atk);
+  if (hero.splash) {
+    for (const other of G.foes) {
+      if (other.alive && other !== foe && dist(other, foe) === 1) {
+        log("🔮 Percikan sihir mengenai " + other.name + "!");
+        dealDamage(hero, other, 4 + defenseBonus(other));
+      }
+    }
+  }
+  hero.acted = true; hero.moved = true;
+  select(null); render(); checkEnd();
+}
+function onTile(x, y) {
+  if (G.busy || G.over || G.phase !== "player") return;
+  G.cursor = { x, y };
+  const clicked = unitAt(x, y), sel = G.selected;
+  if (sel && sel.side === "hero" && !sel.acted) {
+    if (clicked && clicked.side === "foe" && G.atkTiles.has(key(x, y))) { heroAttack(sel, clicked); return; }
+    if (!sel.moved && G.moveTiles.has(key(x, y))) {
+      sel.x = x; sel.y = y; sel.moved = true; sfx.move();
+      log(sel.icon + " " + sel.name + " bergerak ke petak baru" +
+          (terrainAt(x, y) === "B" ? " — bersembunyi di semak 🌿" : "") + ".");
+      select(sel);           // refresh red tiles from the new spot
+      if (!attackableFrom(sel, x, y).length) { /* may still wait / potion */ }
+      return;
+    }
+  }
+  if (clicked) select(clicked); else select(null);
+}
+$("waitBtn").onclick = () => {
+  const u = G.selected;
+  if (!u || u.side !== "hero" || u.acted) return;
+  u.acted = true; u.moved = true;
+  log(u.icon + " " + u.name + " menunggu sambil menjaga posisi.");
+  select(null); render();
+};
+$("potionBtn").onclick = () => {
+  const u = G.selected;
+  if (!u || u.side !== "hero" || u.acted || G.potions <= 0) return;
+  G.potions--; const healed = Math.min(14, u.maxHp - u.hp);
+  u.hp += healed; u.acted = true; u.moved = true; sfx.potion();
+  floatText(u.x, u.y, "+" + healed, "#8dff9a");
+  log("🧪 " + u.name + " minum ramuan, pulih " + healed + " HP. Sisa ramuan: " + G.potions + ".");
+  select(null); render();
+};
+function checkEnd() {
+  if (G.over) return true;
+  if (G.foes.every(f => !f.alive)) {
+    G.over = true; G.score += 200 + G.stage * 100; sfx.win();
+    if (G.stage >= STAGES.length - 1) showVictory();
+    else showStageClear();
+    render(); return true;
+  }
+  if (G.heroes.every(h => !h.alive)) {
+    G.over = true; sfx.lose(); showDefeat(); render(); return true;
+  }
+  return false;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function enemyPhase() {
+  if (G.busy || G.over || G.phase !== "player") return;
+  G.phase = "enemy"; G.busy = true; select(null); render();
+  await sleep(550);
+  for (const foe of G.foes) {
+    if (!foe.alive || G.over) continue;
+    const targets = G.heroes.filter(h => h.alive);
+    if (!targets.length) break;
+    let target = targets.reduce((a, b) => dist(foe, a) <= dist(foe, b) ? a : b);
+    if (dist(foe, target) > foe.range) {
+      /* walk toward the nearest hero, preferring bush cover on ties */
+      const tiles = reachable(foe);
+      let best = null, bestScore = 1e9;
+      for (const k of tiles.keys()) {
+        const [x, y] = k.split(",").map(Number);
+        const d = Math.abs(x - target.x) + Math.abs(y - target.y);
+        const score = d * 10 - (terrainAt(x, y) === "B" ? 3 : 0);
+        if (score < bestScore) { bestScore = score; best = { x, y }; }
+      }
+      if (best && (Math.abs(best.x - target.x) + Math.abs(best.y - target.y)) < dist(foe, target)) {
+        foe.x = best.x; foe.y = best.y; sfx.move(); render(); await sleep(380);
+      }
+    }
+    target = G.heroes.filter(h => h.alive)
+      .sort((a, b) => dist(foe, a) - dist(foe, b))[0];
+    if (target && dist(foe, target) <= foe.range) {
+      dealDamage(foe, target, foe.atk);
+      render(); await sleep(520);
+      if (checkEnd()) { G.busy = false; return; }
+    }
+  }
+  G.turn++; G.phase = "player"; G.busy = false;
+  G.heroes.forEach(h => { h.acted = false; h.moved = false; });
+  log("☀️ Giliran " + G.turn + " dimulai. Desa masih berdiri!");
+  render();
+}
+$("endBtn").onclick = enemyPhase;
+
+function showPanel(html) { $("panel").innerHTML = html; $("overlay").classList.add("show"); }
+function hidePanel() { $("overlay").classList.remove("show"); }
+function showStart() {
+  showPanel(
+    "<div class='big'>🌇⚔️👹</div><h2>Taktik Senja</h2>" +
+    "<p><b>Desa Terakhir</b> — saat matahari tenggelam, pocong, kuntilanak, dan tuyul turun ke jalan desa. " +
+    "Pimpin 3 hero melewati 5 stage sampai genderuwo datang.</p>" +
+    "<div class='howto'>🛡️ <b>Ksatria</b> tembok jarak dekat · 🏹 <b>Pemanah</b> jangkauan 3 · 🔮 <b>Penyihir</b> ledakan area<br>" +
+    "👆 Klik hero → petak <b style='color:#7db8ff'>biru</b> untuk jalan, petak <b style='color:#ff8a7a'>merah</b> untuk menyerang<br>" +
+    "🌿 Semak = pertahanan +2 · 🪨 Batu menghalangi · 🧪 Ramuan memulihkan 14 HP<br>" +
+    "⌨️ Tab ganti hero · panah gerakkan kursor · Enter pilih · E akhiri giliran</div>" +
+    "<button onclick='startBattle()'>⚔️ Mulai Bertahan</button>");
+}
+function startBattle() { hidePanel(); render(); }
+function showStageClear() {
+  showPanel("<div class='big'>🌅</div><h2>Stage " + (G.stage + 1) + " Bersih!</h2>" +
+    "<p>Jalan desa aman… untuk sementara. Hero beristirahat (+8 HP, yang tumbang bangkit setengah HP).</p>" +
+    "<div class='stats'>⭐ Skor: <b>" + G.score + "</b> · 🧪 Ramuan: " + G.potions + "</div>" +
+    "<button onclick='nextStage()'>➡️ Stage " + (G.stage + 2) + ": " + STAGES[G.stage + 1].name + "</button>");
+}
+function nextStage() { hidePanel(); loadStage(G.stage + 1, false); }
+function showVictory() {
+  showPanel("<div class='big'>🏆🌄</div><h2>Desa Selamat!</h2>" +
+    "<p>Genderuwo tumbang tepat saat fajar menyingsing. Warga desa bisa tidur nyenyak malam ini.</p>" +
+    "<div class='stats'>⭐ Skor akhir: <b>" + G.score + "</b><br>🧪 Ramuan tersisa: " + G.potions +
+    "<br>🏅 Gelar: " + (G.score >= 3200 ? "Penjaga Fajar" : G.score >= 2600 ? "Pahlawan Senja" : "Penjaga Desa") + "</div>" +
+    "<button onclick='restart()'>🔁 Main Lagi</button>");
+}
+function showDefeat() {
+  showPanel("<div class='big'>🌑</div><h2>Desa Jatuh…</h2>" +
+    "<p>Ketiga hero tumbang di stage " + (G.stage + 1) + ". Tapi senja besok selalu datang lagi.</p>" +
+    "<div class='stats'>⭐ Skor: <b>" + G.score + "</b></div>" +
+    "<button onclick='restart()'>🔁 Coba Lagi dari Stage 1</button>");
+}
+function restart() { hidePanel(); newGame(); showStart(); }
+
+document.addEventListener("keydown", e => {
+  if ($("overlay").classList.contains("show")) {
+    if (e.key === "Enter" || e.key === " ") { const b = $("panel").querySelector("button"); if (b) b.click(); }
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === "e") { enemyPhase(); return; }
+  if (k === "escape") { select(null); return; }
+  if (k === "tab") {
+    e.preventDefault();
+    const ready = G.heroes.filter(h => h.alive && !h.acted);
+    if (ready.length) {
+      const i = ready.indexOf(G.selected);
+      const next = ready[(i + 1) % ready.length];
+      G.cursor = { x: next.x, y: next.y }; select(next);
+    }
+    return;
+  }
+  const moves = { arrowup: [0,-1], arrowdown: [0,1], arrowleft: [-1,0], arrowright: [1,0],
+                  w: [0,-1], s: [0,1], a: [-1,0], d: [1,0] };
+  if (moves[k]) {
+    e.preventDefault();
+    G.cursor.x = Math.max(0, Math.min(COLS - 1, G.cursor.x + moves[k][0]));
+    G.cursor.y = Math.max(0, Math.min(ROWS - 1, G.cursor.y + moves[k][1]));
+    render(); return;
+  }
+  if (k === "enter" || k === " ") { e.preventDefault(); onTile(G.cursor.x, G.cursor.y); }
+  if (k === "p") $("potionBtn").click();
+});
+
+/* Screenshot staging: ?demo=battle|boss|start|win */
+function demoSetup(mode) {
+  if (mode === "start") { showStart(); return; }
+  if (mode === "boss") {
+    loadStage(4, false); G.score = 2450; G.turn = 3;
+    G.heroes[0].x = 3; G.heroes[0].y = 4; G.heroes[0].hp = 26;
+    G.heroes[1].x = 1; G.heroes[1].y = 6; G.heroes[2].x = 5; G.heroes[2].y = 6;
+    log("👹 Genderuwo menggeram di ujung jalan desa!");
+    select(G.heroes[0]); return;
+  }
+  if (mode === "win") {
+    loadStage(4, false); G.score = 3480; G.potions = 1;
+    G.foes.forEach(f => f.alive = false); render(); showVictory(); return;
+  }
+  /* battle: mid-fight on stage 3 with move + attack tiles showing */
+  loadStage(2, false); G.score = 980; G.turn = 4;
+  G.heroes[0].x = 3; G.heroes[0].y = 4; G.heroes[0].hp = 27;
+  G.heroes[1].x = 1; G.heroes[1].y = 6; G.heroes[1].hp = 18;
+  G.heroes[2].x = 5; G.heroes[2].y = 5; G.heroes[2].acted = true;
+  G.foes[1].hp = 9;
+  log("🏹 Pemanah menembak Pocong — 9 kerusakan.");
+  log("🌿 Ksatria bersembunyi di semak, pertahanan +2.");
+  select(G.heroes[0]);
+}
+newGame();
+const demoMode = new URLSearchParams(location.search).get("demo");
+if (demoMode) demoSetup(demoMode); else showStart();
+
+</script>
+</body>
+</html>
